@@ -20,10 +20,44 @@ export const resolveMediaUrl = (url) => {
 
 const api = axios.create({
   baseURL: normalizedApiBase,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+export const readCache = (key) => {
+  try {
+    const raw = localStorage.getItem(`we_cache_${key}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const writeCache = (key, value) => {
+  try {
+    localStorage.setItem(`we_cache_${key}`, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+};
+
+export const fetchWithRetry = async (url, retries = 2, delayMs = 2000) => {
+  let lastErr;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await api.get(url);
+      return res.data;
+    } catch (err) {
+      lastErr = err;
+      if (i < retries) {
+        await new Promise((r) => setTimeout(r, delayMs));
+      }
+    }
+  }
+  throw lastErr;
+};
 
 // Interceptor to attach JWT token to admin requests
 api.interceptors.request.use(

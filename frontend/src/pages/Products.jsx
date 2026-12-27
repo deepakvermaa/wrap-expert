@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Layers, Scroll, Package, Scissors } from 'lucide-react';
-import api from '../services/api';
+import api, { readCache, writeCache, fetchWithRetry } from '../services/api';
 import ProductCard from '../components/ProductCard';
 import QuoteModal from '../components/QuoteModal';
 
 export default function Products({ settings }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentCategory = searchParams.get('category') || 'all';
+  const cacheKey = `products_${currentCategory}`;
 
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState(() => readCache(cacheKey) || []);
+  const [categories, setCategories] = useState(() => readCache('categories') || []);
+  const [loading, setLoading] = useState(() => !(readCache(cacheKey)?.length > 0));
+  const [slowWake, setSlowWake] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('all');
   const [selectedProductForQuote, setSelectedProductForQuote] = useState(null);
@@ -20,18 +22,42 @@ export default function Products({ settings }) {
   const whatsapp = settings?.whatsappNumber || '919977330952';
 
   useEffect(() => {
-    setLoading(true);
+    let active = true;
+    const cached = readCache(cacheKey);
+    if (cached && cached.length > 0) {
+      setProducts(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setSlowWake(false);
+
+    const slowTimer = setTimeout(() => {
+      if (active) setSlowWake(true);
+    }, 3000);
+
     Promise.all([
-      api.get(`/products${currentCategory !== 'all' ? `?category=${currentCategory}` : ''}`),
-      api.get('/categories')
+      fetchWithRetry(`/products${currentCategory !== 'all' ? `?category=${currentCategory}` : ''}`, 2, 2500),
+      fetchWithRetry('/categories', 2, 2500)
     ])
-      .then(([prodRes, catRes]) => {
-        setProducts(prodRes.data);
-        setCategories(catRes.data);
+      .then(([prodData, catData]) => {
+        if (!active) return;
+        setProducts(prodData);
+        setCategories(catData);
+        writeCache(cacheKey, prodData);
+        writeCache('categories', catData);
       })
       .catch((err) => console.error('Failed to load products:', err))
-      .finally(() => setLoading(false));
-  }, [currentCategory]);
+      .finally(() => {
+        clearTimeout(slowTimer);
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(slowTimer);
+    };
+  }, [currentCategory, cacheKey]);
 
   const handleCategoryChange = (slug) => {
     if (slug === 'all') {
@@ -164,10 +190,14 @@ export default function Products({ settings }) {
 
       {/* Product Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 animate-pulse">
-          {[1, 2, 3, 4, 5, 6].map(i => (
-            <div key={i} className="h-96 bg-[#EAE1D3] rounded-2xl"></div>
-          ))}
+        <div className="bg-[#FFFDF9] rounded-3xl border border-[#DFD6C7] py-16 px-6 text-center space-y-3 shadow-xs">
+          <div className="w-9 h-9 mx-auto rounded-full border-3 border-[#DFD6C7] border-t-[#8C6040] animate-spin" />
+          <p className="text-sm font-bold text-[#2D2724]">Loading Wrap Expert® products…</p>
+          <p className="text-xs text-[#7D7369] max-w-md mx-auto">
+            {slowWake
+              ? 'Our cloud server is waking up from standby — all 11 products will appear in just a few seconds.'
+              : 'Fetching latest verified products and 1 Box / Peti packing details.'}
+          </p>
         </div>
       ) : filteredProducts.length === 0 ? (
         <div className="text-center py-16 bg-[#FFFDF9] rounded-2xl border border-[#E3DBD0] p-8 space-y-3">

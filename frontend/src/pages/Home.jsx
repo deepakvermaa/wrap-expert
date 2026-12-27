@@ -14,29 +14,45 @@ import {
   Truck,
   Factory
 } from 'lucide-react';
-import api from '../services/api';
+import api, { readCache, writeCache, fetchWithRetry } from '../services/api';
 import ProductCard from '../components/ProductCard';
 import QuoteModal from '../components/QuoteModal';
 import TypewriterText from '../components/TypewriterText';
 import HeroMachineShowcase from '../components/HeroMachineShowcase';
 
 export default function Home({ settings }) {
-  const [featuredProducts, setFeaturedProducts] = useState([]);
+  const [featuredProducts, setFeaturedProducts] = useState(() => readCache('featured_products') || []);
   const [selectedProductForQuote, setSelectedProductForQuote] = useState(null);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(readCache('featured_products')?.length > 0));
+  const [slowWake, setSlowWake] = useState(false);
 
   const phone = settings?.phoneNumber || '+91 99773 30952';
   const whatsapp = settings?.whatsappNumber || '919977330952';
   const cleanPhone = phone.replace(/[^0-9+]/g, '');
 
   useEffect(() => {
-    api.get('/products/featured')
-      .then((prodRes) => {
-        setFeaturedProducts(prodRes.data);
+    let active = true;
+    const slowTimer = setTimeout(() => {
+      if (active) setSlowWake(true);
+    }, 3000);
+
+    fetchWithRetry('/products/featured', 2, 2500)
+      .then((data) => {
+        if (!active) return;
+        setFeaturedProducts(data);
+        writeCache('featured_products', data);
       })
       .catch((err) => console.error('Error fetching home data:', err))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        clearTimeout(slowTimer);
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(slowTimer);
+    };
   }, []);
 
   const openQuoteModal = (product = null) => {
@@ -330,10 +346,14 @@ export default function Home({ settings }) {
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8 animate-pulse">
-            {[1, 2, 3].map(i => (
-              <div key={i} className="h-96 bg-[#EAE1D3] rounded-2xl"></div>
-            ))}
+          <div className="bg-[#FFFDF9] rounded-3xl border border-[#DFD6C7] py-14 px-6 text-center space-y-3 shadow-xs">
+            <div className="w-9 h-9 mx-auto rounded-full border-3 border-[#DFD6C7] border-t-[#8C6040] animate-spin" />
+            <p className="text-sm font-bold text-[#2D2724]">Loading live Wrap Expert® catalogue…</p>
+            <p className="text-xs text-[#7D7369] max-w-md mx-auto">
+              {slowWake
+                ? 'Our cloud server is waking up from standby — products will appear in just a few seconds.'
+                : 'Fetching latest verified products and carton packing specs.'}
+            </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
