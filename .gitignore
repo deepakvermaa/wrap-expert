@@ -1,0 +1,30 @@
+# Dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+backend/target/
+
+# Local development database & tools
+backend/data/
+backend/uploads/
+tools/
+
+# Secrets & keys
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+
+# Raw duplicate source images (already bundled in frontend/public/products)
+product-images/
+
+# Large generated marketing media (kept locally)
+*.mp4
+*.pdf
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
