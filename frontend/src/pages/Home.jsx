@@ -15,17 +15,17 @@ import {
   Factory
 } from 'lucide-react';
 import api, { readCache, writeCache, fetchWithRetry } from '../services/api';
+import { CATALOG_FEATURED } from '../data/catalogSnapshot';
 import ProductCard from '../components/ProductCard';
 import QuoteModal from '../components/QuoteModal';
 import TypewriterText from '../components/TypewriterText';
 import HeroMachineShowcase from '../components/HeroMachineShowcase';
 
 export default function Home({ settings }) {
-  const [featuredProducts, setFeaturedProducts] = useState(() => readCache('featured_products') || []);
+  const [featuredProducts, setFeaturedProducts] = useState(() => readCache('featured_products') || CATALOG_FEATURED);
   const [selectedProductForQuote, setSelectedProductForQuote] = useState(null);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
-  const [loading, setLoading] = useState(() => !(readCache('featured_products')?.length > 0));
-  const [slowWake, setSlowWake] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const phone = settings?.phoneNumber || '+91 99773 30952';
   const whatsapp = settings?.whatsappNumber || '919977330952';
@@ -33,9 +33,6 @@ export default function Home({ settings }) {
 
   useEffect(() => {
     let active = true;
-    const slowTimer = setTimeout(() => {
-      if (active) setSlowWake(true);
-    }, 3000);
 
     fetchWithRetry('/products/featured', 2, 2500)
       .then((data) => {
@@ -45,13 +42,11 @@ export default function Home({ settings }) {
       })
       .catch((err) => console.error('Error fetching home data:', err))
       .finally(() => {
-        clearTimeout(slowTimer);
         if (active) setLoading(false);
       });
 
     return () => {
       active = false;
-      clearTimeout(slowTimer);
     };
   }, []);
 
@@ -350,9 +345,7 @@ export default function Home({ settings }) {
             <div className="w-9 h-9 mx-auto rounded-full border-3 border-[#DFD6C7] border-t-[#8C6040] animate-spin" />
             <p className="text-sm font-bold text-[#2D2724]">Loading live Wrap Expert® catalogue…</p>
             <p className="text-xs text-[#7D7369] max-w-md mx-auto">
-              {slowWake
-                ? 'Our cloud server is waking up from standby — products will appear in just a few seconds.'
-                : 'Fetching latest verified products and carton packing specs.'}
+              Fetching latest verified products and carton packing specs.
             </p>
           </div>
         ) : (

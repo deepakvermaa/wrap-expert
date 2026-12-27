@@ -83,12 +83,12 @@ export default function Navbar({ settings }) {
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center space-x-1">
+          <nav className="hidden lg:flex items-center space-x-1 shrink-0">
             {navLinks.map((link) => (
               <Link
                 key={link.path}
                 to={link.path}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold transition-colors ${
+                className={`px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors ${
                   isActive(link.path)
                     ? 'text-[#8C6040] bg-[#F3ECE3] border border-[#E4D6C5]'
                     : 'text-[#5C534B] hover:text-[#2D2724] hover:bg-[#F3EDE2]/70'
@@ -100,13 +100,13 @@ export default function Navbar({ settings }) {
           </nav>
 
           {/* Direct CTA Buttons */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2.5 shrink-0">
             <a
               href={`tel:${cleanPhone}`}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-[#2D2724] hover:text-[#8C6040] bg-[#F3EDE2] hover:bg-[#EAE1D3] rounded-xl transition-colors border border-[#DFD6C7]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2D2724] hover:text-[#8C6040] bg-[#F3EDE2] hover:bg-[#EAE1D3] rounded-xl transition-colors border border-[#DFD6C7] whitespace-nowrap"
               title="Call Sales Office"
             >
-              <Phone className="w-4 h-4 text-[#8C6040]" />
+              <Phone className="w-4 h-4 text-[#8C6040] shrink-0" />
               <span className="font-semibold">{phone}</span>
             </a>
 
@@ -114,9 +114,9 @@ export default function Navbar({ settings }) {
               href={`https://wa.me/${whatsapp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Hello Wrap Expert, I am looking for wholesale packaging supplies for our business.')}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#FFFDF9] bg-[#4E614D] hover:bg-[#3D4D3C] rounded-xl shadow-xs transition-all active:scale-95"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-[#FFFDF9] bg-[#4E614D] hover:bg-[#3D4D3C] rounded-xl shadow-xs transition-all active:scale-95 whitespace-nowrap"
             >
-              <MessageCircle className="w-4 h-4" />
+              <MessageCircle className="w-4 h-4 shrink-0" />
               <span>WhatsApp Quote</span>
             </a>
           </div>

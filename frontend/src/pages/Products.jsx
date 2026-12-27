@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search, Layers, Scroll, Package, Scissors } from 'lucide-react';
 import api, { readCache, writeCache, fetchWithRetry } from '../services/api';
+import { CATALOG_PRODUCTS, CATALOG_CATEGORIES } from '../data/catalogSnapshot';
 import ProductCard from '../components/ProductCard';
 import QuoteModal from '../components/QuoteModal';
 
@@ -10,9 +11,16 @@ export default function Products({ settings }) {
   const currentCategory = searchParams.get('category') || 'all';
   const cacheKey = `products_${currentCategory}`;
 
-  const [products, setProducts] = useState(() => readCache(cacheKey) || []);
-  const [categories, setCategories] = useState(() => readCache('categories') || []);
-  const [loading, setLoading] = useState(() => !(readCache(cacheKey)?.length > 0));
+  const getFallbackProducts = (catSlug) => {
+    const cached = readCache(`products_${catSlug}`);
+    if (cached && cached.length > 0) return cached;
+    if (catSlug === 'all') return CATALOG_PRODUCTS;
+    return CATALOG_PRODUCTS.filter((p) => p.categorySlug === catSlug);
+  };
+
+  const [products, setProducts] = useState(() => getFallbackProducts(currentCategory));
+  const [categories, setCategories] = useState(() => readCache('categories') || CATALOG_CATEGORIES);
+  const [loading, setLoading] = useState(false);
   const [slowWake, setSlowWake] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('all');
@@ -23,13 +31,9 @@ export default function Products({ settings }) {
 
   useEffect(() => {
     let active = true;
-    const cached = readCache(cacheKey);
-    if (cached && cached.length > 0) {
-      setProducts(cached);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
+    const instantList = getFallbackProducts(currentCategory);
+    setProducts(instantList);
+    setLoading(false);
     setSlowWake(false);
 
     const slowTimer = setTimeout(() => {

@@ -15,19 +15,40 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
-import api from '../services/api';
+import api, { readCache, writeCache, fetchWithRetry } from '../services/api';
+import { CATALOG_PRODUCTS } from '../data/catalogSnapshot';
 import QuoteModal from '../components/QuoteModal';
 import ProductCard from '../components/ProductCard';
 
+const getInstantProduct = (slug) => {
+  const cachedDetail = readCache(`product_${slug}`);
+  if (cachedDetail) return cachedDetail;
+  const cachedAll = readCache('products_all');
+  if (cachedAll && cachedAll.length > 0) {
+    const found = cachedAll.find((p) => p.slug === slug);
+    if (found) return found;
+  }
+  return CATALOG_PRODUCTS.find((p) => p.slug === slug) || null;
+};
+
+const getInstantRelated = (prod) => {
+  if (!prod?.categorySlug) return [];
+  const list = readCache('products_all') || CATALOG_PRODUCTS;
+  return list.filter((p) => p.categorySlug === prod.categorySlug && p.id !== prod.id).slice(0, 3);
+};
+
 export default function ProductDetail({ settings }) {
   const { slug } = useParams();
-  const [product, setProduct] = useState(null);
-  const [relatedProducts, setRelatedProducts] = useState([]);
-  const [selectedImage, setSelectedImage] = useState(null);
+  const initialProd = getInstantProduct(slug);
+  const [product, setProduct] = useState(initialProd);
+  const [relatedProducts, setRelatedProducts] = useState(() => getInstantRelated(initialProd));
+  const [selectedImage, setSelectedImage] = useState(() =>
+    initialProd?.images?.[0]?.imageUrl || initialProd?.primaryImageUrl || null
+  );
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [selectedVariant, setSelectedVariant] = useState(null);
+  const [selectedVariant, setSelectedVariant] = useState(() => initialProd?.variants?.[0] || null);
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialProd);
   const [interactionTick, setInteractionTick] = useState(0);
   const touchStartX = useRef(null);
 
@@ -76,11 +97,24 @@ export default function ProductDetail({ settings }) {
   };
 
   useEffect(() => {
-    setLoading(true);
-    api.get(`/products/${slug}`)
-      .then((res) => {
-        const prod = res.data;
+    let active = true;
+    const instant = getInstantProduct(slug);
+    if (instant) {
+      setProduct(instant);
+      setSelectedImage(instant.images?.[0]?.imageUrl || instant.primaryImageUrl || null);
+      setSelectedImageIndex(0);
+      setSelectedVariant(instant.variants?.[0] || null);
+      setRelatedProducts(getInstantRelated(instant));
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    fetchWithRetry(`/products/${slug}`, 2, 2500)
+      .then((prod) => {
+        if (!active) return;
         setProduct(prod);
+        writeCache(`product_${slug}`, prod);
         if (prod.images && prod.images.length > 0) {
           setSelectedImage(prod.images[0].imageUrl);
           setSelectedImageIndex(0);
@@ -94,15 +128,22 @@ export default function ProductDetail({ settings }) {
         }
 
         if (prod.categorySlug) {
-          api.get(`/products?category=${prod.categorySlug}`)
-            .then((relatedRes) => {
-              setRelatedProducts(relatedRes.data.filter(p => p.id !== prod.id).slice(0, 3));
+          fetchWithRetry(`/products?category=${prod.categorySlug}`, 1, 2000)
+            .then((rel) => {
+              if (!active) return;
+              setRelatedProducts(rel.filter((p) => p.id !== prod.id).slice(0, 3));
             })
             .catch(() => {});
         }
       })
       .catch((err) => console.error('Error fetching product details:', err))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [slug]);
 
   if (loading) {
